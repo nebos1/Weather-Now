@@ -1,592 +1,524 @@
-// swap from celsium to farenheit and vice versa
-const temperatureScaleChange = document.getElementById("celsium-farenheit-button");
+$(function () {
+    // swap from celsium to farenheit and vice versa
+    const $temperatureScaleChange = $("#celsium-farenheit-button");
 
-// search elements
-const searchButton = document.getElementById("search-button");
-const searchBar = document.getElementById("search-bar");
-const cityDropdown = document.getElementById("city-dropdown");
-const searchSection = document.getElementById("search-section")
+    // search elements
+    const $searchButton = $("#search-button");
+    const $searchBar = $("#search-bar");
+    const $cityDropdown = $("#city-dropdown");
+    const $searchSection = $("#search-section");
 
-// use current location button
-const useLocationButton = document.getElementById("use-loaction-button");
+    // use current location button
+    const $useLocationButton = $("#use-loaction-button");
 
-// hourly forecast elements
-const hourlyLabelElement = document.getElementById("hourly-label");
-const hourCards = document.querySelectorAll("#hourly-indicator .hour");
+    // hourly forecast elements
+    const $hourlyLabelElement = $("#hourly-label");
+    const $hourCards = $("#hourly-indicator .hour");
 
-// current location and last update time elements
-const placeElement = document.getElementById("place");
-const updatedElement = document.getElementById("updated");
+    // current location and last update time elements
+    const $placeElement = $("#place");
+    const $updatedElement = $("#updated");
 
-// in div id=temperature
-const iconElement = document.getElementById("icon");
-const tempElement = document.getElementById("temp");
+    // in div id=temperature
+    const $iconElement = $("#icon");
+    const $tempElement = $("#temp");
 
-// in div id=additional-information
-const weatherConditionElement = document.getElementById("weather-condition");
-const feelsLikeElement = document.getElementById("feels-like");
+    // in div id=additional-information
+    const $weatherConditionElement = $("#weather-condition");
+    const $feelsLikeElement = $("#feels-like");
 
-// in div id=more-info
-const humidityElement = document.getElementById("humidity");
-const windElement = document.getElementById("wind");
-const pressureElement = document.getElementById("pressure");
-const precipElement = document.getElementById("precip");
+    // in div id=more-info
+    const $humidityElement = $("#humidity");
+    const $windElement = $("#wind");
+    const $pressureElement = $("#pressure");
+    const $precipElement = $("#precip");
 
-// in div id=footer-info
-const lastUpdateElement = document.getElementById("last-update");
-const coordsElement = document.getElementById("coords");
+    // in div id=footer-info
+    const $lastUpdateElement = $("#last-update");
+    const $coordsElement = $("#coords");
 
-// 7-day forecast elements
-const dayNameAndDateElements = document.querySelectorAll(".day-name-and-date");
-const dayWeatherSunriseSunsetElements = document.querySelectorAll(".day-weather-sunrise-sunset");
-const minMaxTemperatureElements = document.querySelectorAll(".min-max-temperature");
+    // 7-day forecast elements
+    const $dayNameAndDateElements = $(".day-name-and-date");
+    const $dayWeatherSunriseSunsetElements = $(".day-weather-sunrise-sunset");
+    const $minMaxTemperatureElements = $(".min-max-temperature");
 
+    const $infoToggle = $("#info-toggle");
+    const $infoFooter = $("#information-people");
 
-// API used from Open-Meteo
-// https://open-meteo.com/
-// ALL RIGHTS RESERVED!
-// USED FOR NON-COMMERCIAL PURPOSES ONLY!
+    // API used from Open-Meteo
+    // https://open-meteo.com/
+    // ALL RIGHTS RESERVED!
+    // USED FOR NON-COMMERCIAL PURPOSES ONLY!
 
+    const storageKey = "weather_now_last_location";
+    const refreshMS = 120000; // 2 min
 
-const storageKey = "weather_now_last_location";
-const refreshMS = 120000; // 2 min
+    const defaultLocation = {
+        name: "Sofia",
+        country: "BG",
+        latitude: 42.6977,
+        longitude: 23.3219
+    };
 
-const defaultLocation = {
-    name: "Sofia",
-    country: "BG",
-    latitude: 42.6977,
-    longitude: 23.3219
-};
+    const weatherCodeMap = {
+        0: "Clear sky",
+        1: "Mainly clear",
+        2: "Partly cloudy",
+        3: "Overcast",
+        45: "Fog",
+        48: "Depositioniting rime fog",
+        51: "Light drizzle",
+        53: "Moderate drizzle",
+        55: "Dense drizzle",
+        56: "Light freezing drizzle",
+        57: "Dense freezing drizzle",
+        61: "Slight rain",
+        63: "Moderate rain",
+        65: "Heavy rain",
+        66: "Light freezing rain",
+        67: "Heavy freezing rain",
+        71: "Slight snow fall",
+        73: "Moderate snow fall",
+        75: "Heavy snow fall",
+        77: "Snow grains",
+        80: "Slight rain showers",
+        81: "Moderate rain showers",
+        82: "Violent rain showers",
+        85: "Slight snow showers",
+        86: "Heavy snow showers",
+        95: "Thunderstorm", // *
+        96: "Thunderstorm with slight hail", // *
+        99: "Thunderstorm with heavy hail" // *
+    };
+    // (*) Thunderstorm forecast with hail is only available in Central Europe
 
-const weatherCodeMap = {
-    0: "Clear sky",
-    1: "Mainly clear",
-    2: "Partly cloudy",
-    3: "Overcast",
-    45: "Fog",
-    48: "Depositioniting rime fog",
-    51: "Light drizzle",
-    53: "Moderate drizzle",
-    55: "Dense drizzle",
-    56: "Light freezing drizzle",
-    57: "Dense freezing drizzle",
-    61: "Slight rain",
-    63: "Moderate rain",
-    65: "Heavy rain",
-    66: "Light freezing rain",
-    67: "Heavy freezing rain",
-    71: "Slight snow fall",
-    73: "Moderate snow fall",
-    75: "Heavy snow fall",
-    77: "Snow grains",
-    80: "Slight rain showers",
-    81: "Moderate rain showers",
-    82: "Violent rain showers",
-    85: "Slight snow showers",
-    86: "Heavy snow showers",
-    95: "Thunderstorm", // *
-    96: "Thunderstorm with slight hail", // *
-    99: "Thunderstorm with heavy hail" // *
-};
-// (*) Thunderstorm forecast with hail is only available in Central Europe
+    function iconFromCode(code) {
+        if (code === 0) return "./img/weather/sunny.png";
+        if (code === 1 || code === 2) return "./img/weather/sunny_cloudly.png";
+        if (code === 3) return "./img/weather/cloudy.png";
+        if (code === 45 || code === 48) return "./img/weather/foggy.png";
+        if (code === 51 || code === 53 || code === 55 || code === 61 || code === 63 || code === 65 || code === 80 || code === 81 || code === 82) return "./img/weather/light_rainy.png";
+        if (code === 56 || code === 57 || code === 66 || code === 67) return "./img/weather/light_rainy.png";
+        if (code === 71 || code === 73 || code === 75 || code === 77 || code === 85 || code === 86) return "./img/weather/snowy.png";
+        if (code === 95 || code === 96 || code === 99) return "./img/weather/thunderstorm.png";
+        return "./img/weather/cloudy.png"; // default unknown value
+    }
 
-function iconFromCode(code) { 
-    if (code === 0) return "./img/weather/sunny.png"; 
-    if (code === 1 || code === 2) return "./img/weather/sunny_cloudly.png"; 
-    if (code === 3) return "./img/weather/cloudy.png";
-    if (code === 45 || code === 48) return "./img/weather/foggy.png";
-    if (code === 51 || code === 53 || code === 55 || code === 61 || code === 63 || code === 65 || code === 80 || code === 81 || code === 82) return "./img/weather/light_rainy.png";
-    if (code === 56 || code === 57 || code === 66 || code === 67) return "./img/weather/light_rainy.png";
-    if (code === 71 || code === 73 || code === 75 || code === 77 || code === 85 || code === 86) return "./img/weather/snowy.png";
-    if (code === 95 || code === 96 || code === 99) return "./img/weather/thunderstorm.png";
-    return "?????"; // default unkown value
-}
+    function isFarenheit() {
+        return $temperatureScaleChange.text().trim() === "°F";
+    }
 
-function isFarenheit() {
-    return temperatureScaleChange.innerText.trim() === "°F";
-}
+    function getTemperatureUnit() {
+        return isFarenheit() ? "°F" : "°C";
+    }
 
-function switchUnitFromCelsiumToFarenheit() {
-    hourlyLabelElement.innerText = isFarenheit() ? "Imperial (°F, mph)" : "Metric (°C, km/h)";
-}
+    function switchUnitFromCelsiumToFarenheit() {
+        $hourlyLabelElement.text(isFarenheit() ? "Imperial (°F, mph)" : "Metric (°C, km/h)");
+    }
 
-function saveLastLocation(location) {
-    try {
-        localStorage.setItem(storageKey, JSON.stringify(location));
-        const saved = localStorage.getItem(storageKey);
-        if(saved) {
-            return true;
-        }
-        else if(!saved) {
-            throw new Error("An unexpected error occured! Location not saved!");
+    function saveLastLocation(location) {
+        try {
+            localStorage.setItem(storageKey, JSON.stringify(location));
+            return Boolean(localStorage.getItem(storageKey));
+        } catch (e) {
+            return false;
         }
     }
-    catch (e) {
-        return false;
-    }
-}
 
-function loadLastLocation() {
-    try {
-        const dataStorage = localStorage.getItem(storageKey);
-        if (!dataStorage) {
+    function loadLastLocation() {
+        try {
+            const dataStorage = localStorage.getItem(storageKey);
+            if (!dataStorage) {
+                return defaultLocation;
+            }
+
+            const obj = JSON.parse(dataStorage);
+            if (!obj || typeof obj.latitude !== "number" || typeof obj.longitude !== "number") {
+                return defaultLocation;
+            }
+
+            return obj;
+        } catch (e) {
             return defaultLocation;
         }
-        const obj = JSON.parse(dataStorage);
-        if (!obj || typeof obj.latitude !== "number" || typeof obj.longitude !== "number") {
-            return defaultLocation;
-        }   
-        return obj;
-    } catch (e) {
-        return defaultLocation;
     }
-}
 
-// Because Open-Meteo has no reverse from coords -> city
-// Using Nominatim API
-// https://nominatim.org/release-docs/develop/api/Reverse/    (function used)
-// ALL RIGHTS RESERVED!
+    // Because Open-Meteo has no reverse from coords -> city
+    // Using Nominatim API
+    // https://nominatim.org/release-docs/develop/api/Reverse/    (function used)
+    // ALL RIGHTS RESERVED!
 
+    async function getCityLocationFromCoords(lat, lon) {
+        try {
+            const data = await $.getJSON("https://nominatim.openstreetmap.org/reverse", {
+                lat: lat,
+                lon: lon,
+                format: "json"
+            });
 
-async function getCityLocationFromCoords(lat, lon) {
-    try {
-        const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`;
-        const response = await fetch(url);
-        const data = await response.json();
-
-        const addr = data.address || {};
-        return addr.city || addr.town || addr.village || addr.municipality || addr.county || "Unknown";
-    } catch (e) {
-        return "Unknown";
+            const addr = data.address || {};
+            return addr.city || addr.town || addr.village || addr.municipality || addr.county || "Unknown";
+        } catch (e) {
+            return "Unknown";
+        }
     }
-}
 
-// HH:MM 24-hour format
-function formatTime(iso) {
-    if(!iso || typeof iso !== "string") {
-        return "";
-    }
-    const dateTime = new Date(iso);
-    if(isNaN(dateTime.getTime())) {
-        return "";
-    } else {
+    // HH:MM 24-hour format
+    function formatTime(iso) {
+        if (!iso || typeof iso !== "string") {
+            return "";
+        }
+
+        const dateTime = new Date(iso);
+        if (isNaN(dateTime.getTime())) {
+            return "";
+        }
+
         return dateTime.toLocaleTimeString("en-GB", {
-            hour: '2-digit',
-            minute: '2-digit',
+            hour: "2-digit",
+            minute: "2-digit",
             hour12: false
         });
     }
-}
 
-// DD/MM/YYYY format
-function formatDate(iso) {
-    if(!iso || typeof iso !== "string") {
-        return "";
-    }
-    const dateTime = new Date(iso);
-    if(isNaN(dateTime.getTime())) {
-        return "";
-    } else {
+    // DD/MM/YYYY format
+    function formatDate(iso) {
+        if (!iso || typeof iso !== "string") {
+            return "";
+        }
+
+        const dateTime = new Date(iso);
+        if (isNaN(dateTime.getTime())) {
+            return "";
+        }
+
         return dateTime.toLocaleDateString("en-GB", {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
+            day: "2-digit",
+            month: "2-digit",
+            year: "numeric"
         });
     }
-}
 
-function formatDayNameAndMonthDay(DateString) {
-    const dt = new Date(DateString + "T00:00:00");
+    function formatDayNameAndMonthDay(dateString) {
+        const dt = new Date(dateString + "T00:00:00");
 
-    const weekday = dt.toLocaleDateString("en-GB", { 
-        weekday: "long" 
-    });
-    const dayMonth = dt.toLocaleDateString("en-GB", { 
-        day: "2-digit", 
-        month: "short" 
-    });
+        const weekday = dt.toLocaleDateString("en-GB", {
+            weekday: "long"
+        });
+        const dayMonth = dt.toLocaleDateString("en-GB", {
+            day: "2-digit",
+            month: "short"
+        });
 
-    return weekday + ", " + dayMonth;
-}
-
-
-function formatSunrise(sunriseIso) {
-    return formatTime(sunriseIso);
-}
-
-function formatSunset(sunsetIso) {
-    return formatTime(sunsetIso);
-}
-
-function returnSunriseAndSunsetText (sunriseIso, sunsetIso) {
-    const sunrise = formatSunrise(sunriseIso);
-    const sunset = formatSunset(sunsetIso);
-    return `Sunrise: ${sunrise} | Sunset: ${sunset}`;
-}
-
-async function buildWeatherURL(location) {
-    let celsiusFahrenheit;
-    let kmhMPH;
-
-    if (isFarenheit()) {
-        celsiusFahrenheit = "fahrenheit";
-        kmhMPH = "mph";
-    } else {
-        celsiusFahrenheit = "celsius";
-        kmhMPH = "kmh";
+        return weekday + ", " + dayMonth;
     }
 
-    return  `https://api.open-meteo.com/v1/forecast` +
-            `?latitude=${location.latitude}` +
-            `&longitude=${location.longitude}` +
-            `&timezone=auto` +
-            `&forecast_days=7` +
-            `&temperature_unit=${celsiusFahrenheit}` +
-            `&windspeed_unit=${kmhMPH}` +
-            `&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,pressure_msl,wind_speed_10m` +
-            `&hourly=temperature_2m,precipitation_probability,wind_speed_10m` +
-            `&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset`;
-}
-
-// get hourly data for next 24 hours
-function getHourlyData(data) {
-    const times = data.hourly.time;
-    const temps = data.hourly.temperature_2m;
-    const precips = data.hourly.precipitation_probability;
-    const winds = data.hourly.wind_speed_10m;
-    const units = data.hourly_units.wind_speed_10m;
-    const currentTime = data.current.time;
-    let currentIndex = times.indexOf(currentTime);
-
-    if(currentIndex === -1) {
-        currentIndex = 0;
+    function formatSunrise(sunriseIso) {
+        return formatTime(sunriseIso);
     }
 
-
-    const cards = document.querySelectorAll(".hour");
-    // for 24 hours ahead
-    for(let i = 0; i < 24; i++) {
-        const card = cards[i];
-
-        let index = currentIndex + i;
-
-        if(index >= times.length) { 
-            break;
-        }
-
-        // elements inside every div card
-        const timeEl = card.querySelector(".time");
-        const degEl = card.querySelector(".degrees");
-        const precipEl = card.querySelector(".precipitation");
-        const windEl = card.querySelector(".windy");
-
-        // format visualisation -> HH"h" - DD/MM/YYYY   -> example -> 12h - 21/12/2024
-        const hour = formatTime(times[index]);
-        const date = formatDate(times[index]);
-        const hourOnly = hour.slice(0, 2);
-        timeEl.innerText = `${hourOnly}h - ${date}`;
-
-        let variable;
-        if (isFarenheit()) {
-            variable = "°F";
-        } else {
-            variable = "°C";
-        }
-        degEl.innerText = Math.round(temps[index]) + variable;
-        if (precips[index] === null || precips[index] === undefined) {
-            precipEl.innerText = "Precip: --";
-        } else {
-            precipEl.innerText = "Precip: " + precips[index] + "%";
-        }
-        windEl.innerText = Math.round(winds[index]) + " " + units;
-    }
-}
-
-function dailyVisualisation(data) {
-    const daily = data.daily;
-    const days = daily.time;
-    const sunrise = daily.sunrise;
-    const sunset = daily.sunset;
-    const minTemp = daily.temperature_2m_min;
-    const maxTemp = daily.temperature_2m_max;
-    const codes = daily.weather_code;
-
-    for (let i = 0; i < dayNameAndDateElements.length; i++) {
-        if(i >= days.length) {
-            dayNameAndDateElements[i].innerText = ""; 
-
-            dayWeatherSunriseSunsetElements[i].innerText = ""; 
-            minMaxTemperatureElements[i].innerText = ""; 
-            continue;
-        }
-        dayNameAndDateElements[i].innerText = formatDayNameAndMonthDay(days[i]);
-        const codeNum = Number(codes[i]);
-        const weatherText = weatherCodeMap[codeNum] || "";
-        dayWeatherSunriseSunsetElements[i].innerText = weatherText + " | " + returnSunriseAndSunsetText(sunrise[i], sunset[i]);
-        let unit;
-        if (isFarenheit()) {
-            unit = "°F";
-        } else {
-            unit = "°C";
-        }
-        minMaxTemperatureElements[i].innerText = `${Math.round(minTemp[i])}${unit} / ${Math.round(maxTemp[i])}${unit}`;
-    }
-}
-
-let selectedLocation = loadLastLocation() || defaultLocation;
-
-async function fetchAndDisplayWeather(location) {
-    const weatherURL = await buildWeatherURL(location);
-    try {
-        const response = await fetch(weatherURL);
-        if (!response.ok) {
-            throw new Error("Network response was not ok");
-        }
-        const data = await response.json();
-        showAllInformation(data, location);
-        getHourlyData(data);
-        dailyVisualisation(data);
-        saveLastLocation(location);
-    } catch (error) {
-        console.error("There has been a problem with your fetch operation:", error);
-    }
-}
-
-async function searchCity(query) {
-    const geoURL = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=5&language=en&format=json`;
-
-    try {
-        const response = await fetch(geoURL);
-        if (!response.ok) {
-            throw new Error("Network response was not ok");
-        }
-        const data = await response.json();
-        return data.results;
-    } catch (error) {
-        console.error("There has been a problem with your fetch operation:", error);
-    }
-}
-
-function clearCity() {
-    cityDropdown.innerHTML = "";
-    cityDropdown.hidden = true;
-}
-
-function selectCityLocationFromResults(r) {
-    selectedLocation = {
-        name: r.name || "Unknown",
-        country: r.country_code || "",
-        latitude: Number(r.latitude),
-        longitude: Number(r.longitude)
-    };
-}
-
-function showCityDropdown(resultsss) {
-    clearCity(); // for last input
-
-    if(!resultsss || !resultsss.length) {
-        return;
+    function formatSunset(sunsetIso) {
+        return formatTime(sunsetIso);
     }
 
-    cityDropdown.hidden = false; // now show the results if something written
+    function returnSunriseAndSunsetText(sunriseIso, sunsetIso) {
+        const sunrise = formatSunrise(sunriseIso);
+        const sunset = formatSunset(sunsetIso);
+        return `Sunrise: ${sunrise} | Sunset: ${sunset}`;
+    }
 
-    for(let i = 0; i < resultsss.length; i++) {
-        const r = resultsss[i];
+    function buildWeatherURL(location) {
+        return "https://api.open-meteo.com/v1/forecast?" + $.param({
+            latitude: location.latitude,
+            longitude: location.longitude,
+            timezone: "auto",
+            forecast_days: 7,
+            temperature_unit: isFarenheit() ? "fahrenheit" : "celsius",
+            windspeed_unit: isFarenheit() ? "mph" : "kmh",
+            current: "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,pressure_msl,wind_speed_10m",
+            hourly: "temperature_2m,precipitation_probability,wind_speed_10m",
+            daily: "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset"
+        });
+    }
 
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "city-option";
+    // get hourly data for next 24 hours
+    function getHourlyData(data) {
+        const times = data.hourly.time;
+        const temps = data.hourly.temperature_2m;
+        const precips = data.hourly.precipitation_probability;
+        const winds = data.hourly.wind_speed_10m;
+        const units = data.hourly_units.wind_speed_10m;
+        const currentTime = data.current.time;
+        let currentIndex = times.indexOf(currentTime);
 
-        let country; 
-        if (r.country_code) {
-            country = ", " + r.country_code;
-        } else {
-            country = ""; 
+        if (currentIndex === -1) {
+            currentIndex = 0;
         }
 
-        let region; 
-        if (r.admin1) {
-            region = " • " + r.admin1;
-        } else {
-            region = ""; 
-        }
-
-        btn.innerHTML = "";
-        const nameDiv = document.createElement("div");
-        nameDiv.textContent = r.name || "Unknown";
-        const subDiv = document.createElement("div");
-        let countryCode = "";
-        if (r.country_code) {
-            countryCode = r.country_code;
-        }
-
-        let adminRegion = "";
-        if (r.admin1) {
-            adminRegion = " • " + r.admin1;
-        }
-
-        subDiv.textContent = countryCode + adminRegion;
-        
-        btn.appendChild(nameDiv);
-        btn.appendChild(subDiv);
-
-        btn.addEventListener("click", function () {
-            selectCityLocationFromResults(r);
-
-            let countryText;
-            if (selectedLocation.country) {
-                countryText = ", " + selectedLocation.country;
-            } else {
-                countryText = "";
+        $hourCards.each(function (i) {
+            if (i >= 24) {
+                return false;
             }
-            searchBar.value = selectedLocation.name + countryText;
 
-            clearCity();
-            fetchAndDisplayWeather(selectedLocation);
+            const index = currentIndex + i;
+            if (index >= times.length) {
+                return false;
+            }
+
+            const $card = $(this);
+            const hour = formatTime(times[index]);
+            const date = formatDate(times[index]);
+            const hourOnly = hour.slice(0, 2);
+
+            $card.find(".time").text(`${hourOnly}h - ${date}`);
+            $card.find(".degrees").text(Math.round(temps[index]) + getTemperatureUnit());
+            $card.find(".precipitation").text(
+                precips[index] === null || precips[index] === undefined
+                    ? "Precip: --"
+                    : "Precip: " + precips[index] + "%"
+            );
+            $card.find(".windy").text(Math.round(winds[index]) + " " + units);
         });
-
-        cityDropdown.appendChild(btn);
-    }
-}
-
-
-async function showWhileTyping() {
-    if(searchBar.value.trim().length < 1) {
-        clearCity();
-        return;
-    }
-    const resultate = await searchCity(searchBar.value.trim());
-    showCityDropdown(resultate);
-}
-
-function showAllInformation(data, location) {
-    const current = data.current;
-    const currentUnits = data.current_units;
-    const weatherCodeMapNumber = Number(current.weather_code);
-
-    iconElement.src = iconFromCode(weatherCodeMapNumber);
-    iconElement.alt = weatherCodeMap[weatherCodeMapNumber] || "weather";
-
-    // section current-location-weather-card > place-wrap
-    placeElement.innerText = location.name + (location.country ? (", " + location.country) : " ");
-    updatedElement.innerText = "Updated " + formatTime(current.time) + " " + formatDate(current.time);
-
-    // section current-location-weather-card > place-information
-    let unit;
-    if (isFarenheit()) {
-        unit = "°F";
-    } else {
-        unit = "°C";
-    }
-    tempElement.innerText = Math.round(Number(current.temperature_2m)) + unit;
-    feelsLikeElement.innerText = "Feels like " + Math.round(Number(current.apparent_temperature)) + unit;
-
-    // section current-location-weather-card > additional-information
-    weatherConditionElement.innerText = weatherCodeMap[weatherCodeMapNumber];
-    feelsLikeElement.innerText = "Feels like " + Math.round(Number(current.apparent_temperature)) + "°";
-
-    // section current-location-weather-card > more-info
-    humidityElement.innerText = Math.round(Number(current.relative_humidity_2m)) + (currentUnits.relative_humidity_2m);
-    windElement.innerText = Math.round(Number(current.wind_speed_10m)) + " " + (currentUnits.wind_speed_10m);
-    pressureElement.innerText = Math.round(Number(current.pressure_msl)) + " " + (currentUnits.pressure_msl);
-    if (isNaN(Number(current.precipitation))) {
-        precipElement.innerText = "- " + currentUnits.precipitation;
-    } else {
-        precipElement.innerText = Number(current.precipitation).toFixed(1) + " " + currentUnits.precipitation;
     }
 
-    // section footer-info
-    lastUpdateElement.innerText = "Last update: " + formatTime(current.time) + " " + formatDate(current.time);
-    coordsElement.innerText = `Lat: ${location.latitude.toFixed(3)}, Lon: ${location.longitude.toFixed(3)}`;
-}
+    function dailyVisualisation(data) {
+        const daily = data.daily;
+        const days = daily.time;
+        const sunrise = daily.sunrise;
+        const sunset = daily.sunset;
+        const minTemp = daily.temperature_2m_min;
+        const maxTemp = daily.temperature_2m_max;
+        const codes = daily.weather_code;
 
-temperatureScaleChange.addEventListener("click", function () {
-    if (temperatureScaleChange.innerText.trim() === "°C") {
-        temperatureScaleChange.innerText = "°F";
-    } else {
-        temperatureScaleChange.innerText = "°C";
+        $dayNameAndDateElements.each(function (i) {
+            const $dayNameAndDate = $(this);
+            const $dayWeatherSunriseSunset = $dayWeatherSunriseSunsetElements.eq(i);
+            const $minMaxTemperature = $minMaxTemperatureElements.eq(i);
+
+            if (i >= days.length) {
+                $dayNameAndDate.text("");
+                $dayWeatherSunriseSunset.text("");
+                $minMaxTemperature.text("");
+                return;
+            }
+
+            const codeNum = Number(codes[i]);
+            const weatherText = weatherCodeMap[codeNum] || "";
+
+            $dayNameAndDate.text(formatDayNameAndMonthDay(days[i]));
+            $dayWeatherSunriseSunset.text(weatherText + " | " + returnSunriseAndSunsetText(sunrise[i], sunset[i]));
+            $minMaxTemperature.text(`${Math.round(minTemp[i])}${getTemperatureUnit()} / ${Math.round(maxTemp[i])}${getTemperatureUnit()}`);
+        });
     }
-    switchUnitFromCelsiumToFarenheit();    
-    fetchAndDisplayWeather(selectedLocation); 
-});
-fetchAndDisplayWeather(selectedLocation);
 
-searchButton.addEventListener("click", function() {
-    showWhileTyping();
-});
+    let selectedLocation = loadLastLocation() || defaultLocation;
 
-searchBar.addEventListener("keydown", function(event) {
-    if(event.key === "Enter") {
-        showWhileTyping();
-    }
-});
-
-let typingTimer;
-searchBar.addEventListener("input", function() {
-    clearTimeout(typingTimer); 
-    typingTimer = setTimeout(function() {
-        showWhileTyping();
-    }, 500);
-});
-
-document.addEventListener("click", function(event) {
-    if(!cityDropdown.hidden) {
-        if(searchSection && !searchSection.contains(event.target)) {
-            clearCity();
+    async function fetchAndDisplayWeather(location) {
+        try {
+            const data = await $.getJSON(buildWeatherURL(location));
+            showAllInformation(data, location);
+            getHourlyData(data);
+            dailyVisualisation(data);
+            saveLastLocation(location);
+        } catch (error) {
+            console.error("There has been a problem with your fetch operation:", error);
         }
     }
-});
 
-useLocationButton.addEventListener("click", function() {
-    if(!navigator.geolocation) {
-        console.log("Error finding your geolocation!");
-        return;
+    async function searchCity(query) {
+        try {
+            const data = await $.getJSON("https://geocoding-api.open-meteo.com/v1/search", {
+                name: query,
+                count: 5,
+                language: "en",
+                format: "json"
+            });
+
+            return data.results || [];
+        } catch (error) {
+            console.error("There has been a problem with your fetch operation:", error);
+            return [];
+        }
     }
 
-    useLocationButton.disabled = true;
+    function clearCity() {
+        $cityDropdown.empty().prop("hidden", true).hide();
+    }
 
-    navigator.geolocation.getCurrentPosition(
-        async function (position) {
-            const cityName = await getCityLocationFromCoords(position.coords.latitude, position.coords.longitude);
+    function selectCityLocationFromResults(result) {
+        selectedLocation = {
+            name: result.name || "Unknown",
+            country: result.country_code || "",
+            latitude: Number(result.latitude),
+            longitude: Number(result.longitude)
+        };
+    }
 
-            selectedLocation = {
-                name: cityName,
-                country: "",
-                latitude: position.coords.latitude,
-                longitude: position.coords.longitude
-            };
+    function showCityDropdown(results) {
+        clearCity(); // for last input
 
+        if (!results || !results.length) {
+            return;
+        }
+
+        $cityDropdown.prop("hidden", false).show(); // now show the results if something written
+
+        $.each(results, function (_, result) {
+            const $button = $("<button>", {
+                type: "button",
+                class: "city-option"
+            });
+
+            const countryCode = result.country_code || "";
+            const adminRegion = result.admin1 ? " • " + result.admin1 : "";
+
+            $("<div>").text(result.name || "Unknown").appendTo($button);
+            $("<div>").text(countryCode + adminRegion).appendTo($button);
+
+            $button.on("click", function () {
+                selectCityLocationFromResults(result);
+
+                const countryText = selectedLocation.country ? ", " + selectedLocation.country : "";
+                $searchBar.val(selectedLocation.name + countryText);
+
+                clearCity();
+                fetchAndDisplayWeather(selectedLocation);
+            });
+
+            $cityDropdown.append($button);
+        });
+    }
+
+    async function showWhileTyping() {
+        const query = $searchBar.val().trim();
+
+        if (query.length < 1) {
             clearCity();
-            fetchAndDisplayWeather(selectedLocation);
+            return;
+        }
 
-            useLocationButton.disabled = false;
-        },
-        function () {
-            useLocationButton.disabled = false;
-            console.log("Location permission denied.");
-        },
-        {enableHighAccuracy: true, timeout: 100000, maximumAge: 300000}
-    );
-});
+        const resultate = await searchCity(query);
+        showCityDropdown(resultate);
+    }
 
+    function showAllInformation(data, location) {
+        const current = data.current;
+        const currentUnits = data.current_units;
+        const weatherCodeMapNumber = Number(current.weather_code);
+        const unit = getTemperatureUnit();
 
+        $iconElement.attr({
+            src: iconFromCode(weatherCodeMapNumber),
+            alt: weatherCodeMap[weatherCodeMapNumber] || "weather"
+        });
 
-setInterval(function () {
-    fetchAndDisplayWeather(selectedLocation);
-}, refreshMS);
+        // section current-location-weather-card > place-wrap
+        $placeElement.text(location.name + (location.country ? ", " + location.country : " "));
+        $updatedElement.text("Updated " + formatTime(current.time) + " " + formatDate(current.time));
 
+        // section current-location-weather-card > place-information
+        $tempElement.text(Math.round(Number(current.temperature_2m)) + unit);
+        $feelsLikeElement.text("Feels like " + Math.round(Number(current.apparent_temperature)) + unit);
 
+        // section current-location-weather-card > additional-information
+        $weatherConditionElement.text(weatherCodeMap[weatherCodeMapNumber] || "Unexpected");
 
+        // section current-location-weather-card > more-info
+        $humidityElement.text(Math.round(Number(current.relative_humidity_2m)) + currentUnits.relative_humidity_2m);
+        $windElement.text(Math.round(Number(current.wind_speed_10m)) + " " + currentUnits.wind_speed_10m);
+        $pressureElement.text(Math.round(Number(current.pressure_msl)) + " " + currentUnits.pressure_msl);
 
-const infoToggle = document.getElementById("info-toggle");
-const infoFooter = document.getElementById("information-people");
+        if (isNaN(Number(current.precipitation))) {
+            $precipElement.text("- " + currentUnits.precipitation);
+        } else {
+            $precipElement.text(Number(current.precipitation).toFixed(1) + " " + currentUnits.precipitation);
+        }
 
-if (infoToggle && infoFooter) {
-    infoToggle.addEventListener("click", function () {
-        const isOpen = infoFooter.classList.toggle("is-open");
-        infoFooter.classList.toggle("collapsed", !isOpen);
+        // section footer-info
+        $lastUpdateElement.text("Last update: " + formatTime(current.time) + " " + formatDate(current.time));
+        $coordsElement.text(`Lat: ${location.latitude.toFixed(3)}, Lon: ${location.longitude.toFixed(3)}`);
+    }
 
-        infoToggle.classList.toggle("is-open", isOpen);
-        infoToggle.setAttribute("aria-expanded", String(isOpen));
+    $temperatureScaleChange.on("click", function () {
+        $temperatureScaleChange.text(isFarenheit() ? "°C" : "°F");
+        switchUnitFromCelsiumToFarenheit();
+        fetchAndDisplayWeather(selectedLocation);
     });
-}
+
+    $searchButton.on("click", function () {
+        showWhileTyping();
+    });
+
+    $searchBar.on("keydown", function (event) {
+        if (event.key === "Enter") {
+            showWhileTyping();
+        }
+    });
+
+    let typingTimer;
+    $searchBar.on("input", function () {
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(function () {
+            showWhileTyping();
+        }, 500);
+    });
+
+    $(document).on("click", function (event) {
+        if (!$cityDropdown.prop("hidden") &&
+                $searchSection.length &&
+                !$searchSection.is(event.target) &&
+                $searchSection.has(event.target).length === 0) {
+            clearCity();
+        }
+    });
+
+    $useLocationButton.on("click", function () {
+        if (!navigator.geolocation) {
+            console.log("Error finding your geolocation!");
+            return;
+        }
+
+        $useLocationButton.prop("disabled", true);
+
+        navigator.geolocation.getCurrentPosition(
+            async function (position) {
+                const cityName = await getCityLocationFromCoords(position.coords.latitude, position.coords.longitude);
+
+                selectedLocation = {
+                    name: cityName,
+                    country: "",
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude
+                };
+
+                clearCity();
+                fetchAndDisplayWeather(selectedLocation);
+
+                $useLocationButton.prop("disabled", false);
+            },
+            function () {
+                $useLocationButton.prop("disabled", false);
+                console.log("Location permission denied.");
+            },
+            { enableHighAccuracy: true, timeout: 100000, maximumAge: 300000 }
+        );
+    });
+
+    if ($infoToggle.length && $infoFooter.length) {
+        $infoToggle.on("click", function () {
+            const isOpen = !$infoFooter.hasClass("is-open");
+
+            $infoFooter.toggleClass("is-open", isOpen);
+            $infoFooter.toggleClass("collapsed", !isOpen);
+
+            $infoToggle.toggleClass("is-open", isOpen);
+            $infoToggle.attr("aria-expanded", String(isOpen));
+        });
+    }
+
+    fetchAndDisplayWeather(selectedLocation);
+
+    setInterval(function () {
+        fetchAndDisplayWeather(selectedLocation);
+    }, refreshMS);
+});
